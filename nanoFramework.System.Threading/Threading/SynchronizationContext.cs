@@ -11,32 +11,24 @@ namespace System.Threading
     /// </summary>
     public class SynchronizationContext
     {
+        private static readonly WaitCallback s_postCallback = RunPosted;
+
+        private bool _waitNotificationRequired;
+
         /// <summary>
         /// Creates a new instance of the <see cref="SynchronizationContext"/> class.
         /// </summary>
         public SynchronizationContext()
         {
-
         }
-
-        static readonly SynchronizationContext defaultSyncronizationContext = new SynchronizationContext();
 
         /// <summary>
         /// Gets the synchronization context for the current thread.
         /// </summary>
         /// <value>
-        ///  A <see cref="SynchronizationContext"/> object representing the current synchronization context.
+        /// The synchronization context of the current thread, or <see langword="null"/> if none was set.
         /// </value>
-        public static SynchronizationContext Current
-        {
-            get
-            {
-                var context = ThreadPool.Current?.SynchronizationContext;
-                if (context == null)
-                    context = defaultSyncronizationContext;
-                return context;
-            }
-        }
+        public static SynchronizationContext Current => (SynchronizationContext)Thread.ThreadSlot;
 
         /// <summary>
         /// Sets the current synchronization context.
@@ -44,62 +36,85 @@ namespace System.Threading
         /// <param name="syncContext">The <see cref="SynchronizationContext"/> object to be set.</param>
         public static void SetSynchronizationContext(SynchronizationContext syncContext)
         {
-            throw new NotSupportedException();
+            Thread.ThreadSlot = syncContext;
         }
 
         /// <summary>
-        /// When overridden in a derived class, creates a copy of the synchronization context.
+        /// Creates a copy of the synchronization context.
         /// </summary>
-        /// <returns>A new System.Threading.SynchronizationContext object.</returns>
+        /// <returns>A new <see cref="SynchronizationContext"/> object.</returns>
         public virtual SynchronizationContext CreateCopy()
-        { 
-            return new SynchronizationContext(); 
+        {
+            return new SynchronizationContext();
         }
-        
-        bool waitNotification;
 
         /// <summary>
         /// Determines if wait notification is required.
         /// </summary>
         /// <returns><see langword="true"/> if wait notification is required; otherwise, <see langword="false"/>.</returns>
-        public bool IsWaitNotificationRequired() 
-        { 
-            return waitNotification; 
+        public bool IsWaitNotificationRequired()
+        {
+            return _waitNotificationRequired;
         }
 
         /// <summary>
-        ///  When overridden in a derived class, responds to the notification that an operation has completed.
+        /// Sets notification that operation is complete.
         /// </summary>
-        public virtual void OperationCompleted() { }
+        public virtual void OperationCompleted()
+        {
+        }
 
         /// <summary>
-        /// When overridden in a derived class, responds to the notification that an operation has started.
+        /// Sets notification that operation is about to start.
         /// </summary>
-        public virtual void OperationStarted() { }
+        public virtual void OperationStarted()
+        {
+        }
 
         /// <summary>
-        ///  When overridden in a derived class, dispatches an asynchronous message to a synchronization context.
+        /// Dispatches an asynchronous message to a synchronization context.
         /// </summary>
         /// <param name="d">The <see cref="SendOrPostCallback"/> delegate to call.</param>
         /// <param name="state">The object passed to the delegate.</param>
         public virtual void Post(SendOrPostCallback d, object state)
         {
-            ThreadPool.QueueUserWorkItem(new WaitCallback(d), state);
+            ThreadPool.Enqueue(s_postCallback, new PostedWork(d, state));
         }
 
         /// <summary>
-        /// When overridden in a derived class, dispatches a synchronous message to a synchronization context.
+        /// Dispatches a synchronous message to a synchronization context.
         /// </summary>
         /// <param name="d">The <see cref="SendOrPostCallback"/> delegate to call.</param>
         /// <param name="state">The object passed to the delegate.</param>
         public virtual void Send(SendOrPostCallback d, object state)
-        { 
-            d(state); 
+        {
+            d(state);
         }
 
         /// <summary>
         /// Sets notification that wait notification is required and prepares the callback method so it can be called more reliably when a wait occurs.
         /// </summary>
-        protected void SetWaitNotificationRequired() { waitNotification = true; }
+        protected void SetWaitNotificationRequired()
+        {
+            _waitNotificationRequired = true;
+        }
+
+        private static void RunPosted(object state)
+        {
+            PostedWork work = (PostedWork)state;
+            work.Callback(work.State);
+        }
+
+        private sealed class PostedWork
+        {
+            internal readonly SendOrPostCallback Callback;
+            internal readonly object State;
+
+            internal PostedWork(SendOrPostCallback callback, object state)
+            {
+                Callback = callback;
+                State = state;
+            }
+        }
     }
 }
