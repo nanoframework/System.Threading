@@ -138,6 +138,77 @@ namespace System.Threading.Tasks.Tests
         }
 
         [TestMethod]
+        public void RegisterRacingCancelRunsEachCallbackOnce()
+        {
+            for (int round = 0; round < 100; round++)
+            {
+                CancellationTokenSource source = new CancellationTokenSource();
+                ManualResetEvent go = new ManualResetEvent(false);
+                int[] runs = new int[8];
+                Thread[] threads = new Thread[runs.Length + 1];
+
+                for (int i = 0; i < runs.Length; i++)
+                {
+                    int slot = i;
+
+                    threads[i] = new Thread(() =>
+                    {
+                        go.WaitOne(Support.WaitMilliseconds, false);
+                        source.Token.Register(() => Interlocked.Increment(ref runs[slot]));
+                    });
+                }
+
+                threads[runs.Length] = new Thread(() =>
+                {
+                    go.WaitOne(Support.WaitMilliseconds, false);
+                    source.Cancel();
+                });
+
+                for (int i = 0; i < threads.Length; i++)
+                {
+                    threads[i].Start();
+                }
+
+                go.Set();
+
+                for (int i = 0; i < threads.Length; i++)
+                {
+                    Assert.IsTrue(threads[i].Join(Support.WaitMilliseconds));
+                }
+
+                for (int i = 0; i < runs.Length; i++)
+                {
+                    Assert.AreEqual(1, runs[i]);
+                }
+            }
+        }
+
+#if !DOTNET_RUNTIME
+        [TestMethod]
+        public void RegisteringAfterCancelDoesNotRetainCallbacks()
+        {
+            CancellationTokenSource source = new CancellationTokenSource();
+            source.Cancel();
+
+            GC.Collect();
+            long before = GC.GetTotalMemory(false);
+            int ran = 0;
+
+            for (int i = 0; i < 2000; i++)
+            {
+                byte[] payload = new byte[64];
+                source.Token.Register(() => ran += payload.Length);
+            }
+
+            GC.Collect();
+            long after = GC.GetTotalMemory(false);
+
+            Assert.AreEqual(2000 * 64, ran);
+            Assert.IsTrue(after - before < 40 * 1024);
+        }
+#endif
+
+        [TestMethod]
         public void FlattenKeepsOriginalMessage()
         {
             AggregateException outer = new AggregateException("outer", new Exception("a"));
