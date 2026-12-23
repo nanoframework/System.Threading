@@ -1,7 +1,7 @@
 {
   "version": 1,
   "dependencies": {
-    "Any,Version=v0.0": {
+    ".NETnanoFramework,Version=v1.0": {
       "Microsoft.Build.Tasks.Git": {
         "type": "Direct",
         "requested": "[10.0.405, 10.0.405]",
