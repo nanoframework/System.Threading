@@ -381,12 +381,14 @@ namespace System.Threading.Tasks
 
         private Timer _timer;
         private CancellationTokenRegistration _registration;
+        private bool _registered;
 
         internal DelayPromise(int millisecondsDelay, CancellationToken cancellationToken)
         {
             if (cancellationToken.CanBeCanceled)
             {
                 _registration = cancellationToken.Register(OnCanceled);
+                _registered = true;
             }
 
             if (millisecondsDelay != Timeout.Infinite)
@@ -432,7 +434,10 @@ namespace System.Threading.Tasks
                 timer.Dispose();
             }
 
-            _registration.Dispose();
+            if (_registered)
+            {
+                _registration.Dispose();
+            }
         }
     }
 }
