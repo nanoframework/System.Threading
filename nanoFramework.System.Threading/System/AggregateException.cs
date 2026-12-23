@@ -120,7 +120,7 @@ namespace System
 
                 for (int i = 0; i < _innerExceptions.Count; i++)
                 {
-                    message += (i == 0 ? " (" : " (") + _innerExceptions[i].Message + ")";
+                    message += " (" + _innerExceptions[i].Message + ")";
                 }
 
                 return message;

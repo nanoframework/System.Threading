@@ -27,6 +27,7 @@ namespace System.Threading.Tasks
     {
         private object[] _items;
         private int _count;
+        private readonly object _lock = new object();
         private bool _sealed;
 
         internal ContinuationList(object first, object second)
@@ -37,7 +38,7 @@ namespace System.Threading.Tasks
 
         internal bool TryAdd(object continuation)
         {
-            lock (this)
+            lock (_lock)
             {
                 if (_sealed)
                 {
@@ -59,7 +60,7 @@ namespace System.Threading.Tasks
 
         internal void Remove(object continuation)
         {
-            lock (this)
+            lock (_lock)
             {
                 if (_sealed)
                 {
@@ -81,7 +82,7 @@ namespace System.Threading.Tasks
 
         internal object[] Seal(out int count)
         {
-            lock (this)
+            lock (_lock)
             {
                 _sealed = true;
                 count = _count;
@@ -447,9 +448,9 @@ namespace System.Threading.Tasks
         private static readonly TimerCallback s_timerCallback = OnTimer;
         private static readonly WaitCallback s_completeCallback = Complete;
 
-        private Timer _timer;
+        private readonly Timer _timer;
         private CancellationTokenRegistration _registration;
-        private bool _registered;
+        private readonly bool _registered;
         private readonly CancellationToken _token;
 
         internal DelayPromise(int millisecondsDelay, CancellationToken cancellationToken)
