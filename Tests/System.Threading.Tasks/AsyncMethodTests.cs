@@ -501,7 +501,7 @@ namespace System.Threading.Tasks.Tests
         {
             Task task = ThrowsAfterAwait();
 
-            Assert.IsInstanceOfType(Support.Catch(() => task.Wait()), typeof(AggregateException));
+            Assert.IsInstanceOfType(Support.Catch(() => task.Wait(Support.WaitMilliseconds)), typeof(AggregateException));
             Assert.IsTrue(task.IsFaulted);
             Assert.IsInstanceOfType(task.Exception.InnerException, typeof(FormatException));
         }
@@ -531,7 +531,7 @@ namespace System.Threading.Tasks.Tests
             Assert.IsInstanceOfType(viaResult, typeof(AggregateException));
             Assert.IsInstanceOfType(((AggregateException)viaResult).InnerException, typeof(InvalidOperationException));
 
-            Exception viaWait = Support.Catch(() => task.Wait());
+            Exception viaWait = Support.Catch(() => task.Wait(Support.WaitMilliseconds));
             Assert.IsInstanceOfType(viaWait, typeof(AggregateException));
 
             Exception viaAwaiter = Support.Catch(() => task.GetAwaiter().GetResult());
@@ -558,7 +558,7 @@ namespace System.Threading.Tasks.Tests
             Assert.IsTrue(task.IsCanceled);
             Assert.AreEqual((int)TaskStatus.Canceled, (int)task.Status);
             Assert.IsNull(task.Exception);
-            Assert.IsInstanceOfType(Support.Catch(() => task.Wait()), typeof(AggregateException));
+            Assert.IsInstanceOfType(Support.Catch(() => task.Wait(Support.WaitMilliseconds)), typeof(AggregateException));
             Assert.IsInstanceOfType(Support.Catch(() => task.GetAwaiter().GetResult()), typeof(OperationCanceledException));
         }
 
@@ -600,7 +600,7 @@ namespace System.Threading.Tasks.Tests
             Task<int> source = Task.FromResult(1);
             Task next = source.ContinueWith(t => { throw new FormatException(); });
 
-            Assert.IsInstanceOfType(Support.Catch(() => next.Wait()), typeof(AggregateException));
+            Assert.IsInstanceOfType(Support.Catch(() => next.Wait(Support.WaitMilliseconds)), typeof(AggregateException));
             Assert.IsTrue(source.IsCompletedSuccessfully);
         }
 
@@ -665,9 +665,12 @@ namespace System.Threading.Tasks.Tests
             {
                 if (i % 3 == 0)
                 {
-                    Assert.IsInstanceOfType(Support.Catch(() => tasks[0].Wait()), typeof(AggregateException));
-                    Assert.IsTrue(Support.WaitUntil(() => tasks[i].IsCompleted, Support.WaitMilliseconds));
+                    int current = i;
+                    AggregateException failure = Support.Catch(() => tasks[current].Wait(Support.WaitMilliseconds)) as AggregateException;
+
+                    Assert.IsNotNull(failure);
                     Assert.IsTrue(tasks[i].IsFaulted);
+                    Assert.AreEqual("n" + i, failure.InnerExceptions[0].Message);
                 }
                 else
                 {
@@ -850,9 +853,17 @@ namespace System.Threading.Tasks.Tests
             Assert.IsTrue(done.WaitOne(Support.WaitMilliseconds, false));
             Assert.IsNull(seen);
 
-            new Thread(() => seen = SynchronizationContext.Current).Start();
-            Support.WaitUntil(() => seen == null, 1000);
-            Assert.IsNull(seen);
+            SynchronizationContext other = new SynchronizationContext();
+            ManualResetEvent threadDone = new ManualResetEvent(false);
+
+            new Thread(() =>
+            {
+                other = SynchronizationContext.Current;
+                threadDone.Set();
+            }).Start();
+
+            Assert.IsTrue(threadDone.WaitOne(Support.WaitMilliseconds, false));
+            Assert.IsNull(other);
         }
 
         [TestMethod]
@@ -1129,7 +1140,7 @@ namespace System.Threading.Tasks.Tests
 
                 new Thread(() =>
                 {
-                    go.WaitOne();
+                    go.WaitOne(Support.WaitMilliseconds, false);
 
                     for (int i = 0; i < spins; i++)
                     {
@@ -1160,7 +1171,7 @@ namespace System.Threading.Tasks.Tests
 
                 new Thread(() =>
                 {
-                    go.WaitOne();
+                    go.WaitOne(Support.WaitMilliseconds, false);
                     source.SetResult(1);
                 }).Start();
 
@@ -1188,9 +1199,9 @@ namespace System.Threading.Tasks.Tests
                 ManualResetEvent go = new ManualResetEvent(false);
                 Thread[] threads = new Thread[3];
 
-                threads[0] = new Thread(() => { go.WaitOne(); if (source.TrySetResult(1)) { Interlocked.Increment(ref winners); } });
-                threads[1] = new Thread(() => { go.WaitOne(); if (source.TrySetException(new Exception("x"))) { Interlocked.Increment(ref winners); } });
-                threads[2] = new Thread(() => { go.WaitOne(); if (source.TrySetCanceled()) { Interlocked.Increment(ref winners); } });
+                threads[0] = new Thread(() => { go.WaitOne(Support.WaitMilliseconds, false); if (source.TrySetResult(1)) { Interlocked.Increment(ref winners); } });
+                threads[1] = new Thread(() => { go.WaitOne(Support.WaitMilliseconds, false); if (source.TrySetException(new Exception("x"))) { Interlocked.Increment(ref winners); } });
+                threads[2] = new Thread(() => { go.WaitOne(Support.WaitMilliseconds, false); if (source.TrySetCanceled()) { Interlocked.Increment(ref winners); } });
 
                 for (int i = 0; i < threads.Length; i++)
                 {
@@ -1201,7 +1212,7 @@ namespace System.Threading.Tasks.Tests
 
                 for (int i = 0; i < threads.Length; i++)
                 {
-                    threads[i].Join();
+                    Assert.IsTrue(threads[i].Join(Support.WaitMilliseconds));
                 }
 
                 Assert.AreEqual(1, winners);
@@ -1222,7 +1233,7 @@ namespace System.Threading.Tasks.Tests
                 {
                     new Thread(() =>
                     {
-                        source.Task.Wait();
+                        source.Task.Wait(Support.WaitMilliseconds);
                         Interlocked.Increment(ref released);
                     }).Start();
                 }

@@ -28,6 +28,7 @@
   <ItemGroup>
     <Compile Include="AsyncMethodTests.cs" />
     <Compile Include="Measurements.cs" />
+    <Compile Include="ReviewFixTests.cs" />
     <Compile Include="Support.cs" />
     <Compile Include="TaskTests.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

@@ -580,6 +580,7 @@ namespace System.Threading
             }
             finally
             {
+                _registeredCallbacksLists = null;
                 _state = NotifyingCompleted;
                 _executingCallback = null;
             }

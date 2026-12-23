@@ -16,6 +16,7 @@
     <Compile Include="..\System.Threading.Tasks\TaskTests.cs" />
     <Compile Include="..\System.Threading.Tasks\Support.cs" />
     <Compile Include="..\System.Threading.Tasks\Measurements.cs" />
+    <Compile Include="..\System.Threading.Tasks\ReviewFixTests.cs" />
     <Compile Include="Shim.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>

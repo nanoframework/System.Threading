@@ -194,7 +194,7 @@ namespace System
             Exception[] flattened = new Exception[count];
             Array.Copy(items, flattened, count);
 
-            return new AggregateException(Message, flattened);
+            return new AggregateException(base.Message, flattened);
         }
 
         /// <summary>
@@ -224,7 +224,7 @@ namespace System
                 Exception[] result = new Exception[count];
                 Array.Copy(unhandled, result, count);
 
-                throw new AggregateException(Message, result);
+                throw new AggregateException(base.Message, result);
             }
         }
 

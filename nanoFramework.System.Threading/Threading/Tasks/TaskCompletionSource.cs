@@ -143,7 +143,7 @@ namespace System.Threading.Tasks
         /// <returns><see langword="true"/> if the operation was successful; otherwise <see langword="false"/>.</returns>
         public bool TrySetCanceled(CancellationToken cancellationToken)
         {
-            return _task.TrySetCanceledCore(null);
+            return _task.TrySetCanceledCore(new TaskCanceledException(_task, cancellationToken));
         }
     }
 

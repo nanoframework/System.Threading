@@ -242,9 +242,11 @@ namespace System.Threading.Tasks
                     return;
                 }
 
+                TaskBody body = _payload as TaskBody;
+
                 if (Interlocked.CompareExchange(ref _state, StateCompleting, state) == state)
                 {
-                    _payload = null;
+                    _payload = body == null ? null : new Exception[] { new TaskCanceledException(this, body.Token) };
                     Finish(StateCanceled);
                     return;
                 }
@@ -359,6 +361,18 @@ namespace System.Threading.Tasks
             Exception[] exceptions = _payload as Exception[];
 
             return exceptions == null ? null : (OperationCanceledException)exceptions[0];
+        }
+
+        internal CancellationToken GetCancellationToken()
+        {
+            if (_state != StateCanceled)
+            {
+                return default;
+            }
+
+            OperationCanceledException canceled = GetCancellationException();
+
+            return canceled == null ? default : canceled.CancellationToken;
         }
 
         internal Exception[] GetExceptionArray()
@@ -512,6 +526,7 @@ namespace System.Threading.Tasks
                 finally
                 {
                     registration.Dispose();
+                    RemoveContinuation(signal);
                 }
 
                 if (!IsCompleted)
@@ -578,6 +593,38 @@ namespace System.Threading.Tasks
             if (!TryAddContinuation(continuation))
             {
                 InvokeContinuation(continuation);
+            }
+        }
+
+        internal void RemoveContinuation(object continuation)
+        {
+            while (true)
+            {
+                object current = _continuation;
+
+                if (current == null || ReferenceEquals(current, s_completedSentinel))
+                {
+                    return;
+                }
+
+                if (ReferenceEquals(current, continuation))
+                {
+                    if (ReferenceEquals(Interlocked.CompareExchange(ref _continuation, null, current), current))
+                    {
+                        return;
+                    }
+
+                    continue;
+                }
+
+                ContinuationList list = current as ContinuationList;
+
+                if (list != null)
+                {
+                    list.Remove(continuation);
+                }
+
+                return;
             }
         }
 
@@ -826,9 +873,15 @@ namespace System.Threading.Tasks
 
         internal void StartIfNotCanceled()
         {
-            if (!IsCompleted)
+            int state = Interlocked.CompareExchange(ref _state, StateWaitingToRun, StateCreated);
+
+            if (state == StateCreated)
             {
-                Start();
+                ThreadPool.Enqueue(s_executeCallback, this);
+            }
+            else if (state != StateCompleting && state != StateCanceled)
+            {
+                throw new InvalidOperationException();
             }
         }
 
@@ -962,7 +1015,7 @@ namespace System.Threading.Tasks
             }
 
             Task<TResult> task = new Task<TResult>();
-            task.TrySetCanceledCore(null);
+            task.TrySetCanceledCore(new TaskCanceledException(task, cancellationToken));
 
             return task;
         }

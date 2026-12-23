@@ -266,7 +266,7 @@ namespace System.Threading.Tasks.Tests
         {
             Task task = Task.FromException(new InvalidOperationException("bad"));
 
-            Exception caught = Support.Catch(() => task.Wait());
+            Exception caught = Support.Catch(() => task.Wait(Support.WaitMilliseconds));
 
             Assert.IsInstanceOfType(caught, typeof(AggregateException));
             AggregateException aggregate = (AggregateException)caught;
@@ -292,7 +292,7 @@ namespace System.Threading.Tasks.Tests
             TaskCompletionSource<int> source = new TaskCompletionSource<int>();
             source.SetCanceled();
 
-            Exception caught = Support.Catch(() => source.Task.Wait());
+            Exception caught = Support.Catch(() => source.Task.Wait(Support.WaitMilliseconds));
 
             Assert.IsInstanceOfType(caught, typeof(AggregateException));
             AggregateException aggregate = (AggregateException)caught;
@@ -390,7 +390,7 @@ namespace System.Threading.Tasks.Tests
             {
                 new Thread(() =>
                 {
-                    source.Task.Wait();
+                    source.Task.Wait(Support.WaitMilliseconds);
                     Interlocked.Increment(ref released);
                 }).Start();
             }
@@ -443,12 +443,12 @@ namespace System.Threading.Tasks.Tests
         {
             Task task = Task.Run(() => { throw new InvalidOperationException("run"); });
 
-            Assert.IsInstanceOfType(Support.Catch(() => task.Wait()), typeof(AggregateException));
+            Assert.IsInstanceOfType(Support.Catch(() => task.Wait(Support.WaitMilliseconds)), typeof(AggregateException));
             Assert.IsTrue(task.IsFaulted);
             Assert.IsInstanceOfType(task.Exception.InnerException, typeof(InvalidOperationException));
 
             Task<int> typed = Task.Run<int>((Func<int>)(() => { throw new FormatException(); }));
-            Assert.IsInstanceOfType(Support.Catch(() => typed.Wait()), typeof(AggregateException));
+            Assert.IsInstanceOfType(Support.Catch(() => typed.Wait(Support.WaitMilliseconds)), typeof(AggregateException));
             Assert.IsTrue(typed.IsFaulted);
         }
 
@@ -466,7 +466,7 @@ namespace System.Threading.Tasks.Tests
             Assert.IsTrue(plain.IsCompletedSuccessfully);
 
             Task faulting = Task.Run(() => Task.FromException(new InvalidOperationException("inner")));
-            Assert.IsInstanceOfType(Support.Catch(() => faulting.Wait()), typeof(AggregateException));
+            Assert.IsInstanceOfType(Support.Catch(() => faulting.Wait(Support.WaitMilliseconds)), typeof(AggregateException));
             Assert.IsTrue(faulting.IsFaulted);
             Assert.IsInstanceOfType(faulting.Exception.InnerException, typeof(InvalidOperationException));
         }
@@ -619,7 +619,7 @@ namespace System.Threading.Tasks.Tests
         {
             Task next = Task.CompletedTask.ContinueWith(t => { throw new FormatException("c"); });
 
-            Assert.IsInstanceOfType(Support.Catch(() => next.Wait()), typeof(AggregateException));
+            Assert.IsInstanceOfType(Support.Catch(() => next.Wait(Support.WaitMilliseconds)), typeof(AggregateException));
             Assert.IsTrue(next.IsFaulted);
             Assert.IsInstanceOfType(next.Exception.InnerException, typeof(FormatException));
         }

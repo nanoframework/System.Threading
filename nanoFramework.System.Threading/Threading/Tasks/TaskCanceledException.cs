@@ -40,7 +40,12 @@ namespace System.Threading.Tasks
         /// Initializes a new instance of the <see cref="TaskCanceledException"/> class with a reference to the <see cref="Task"/> that has been canceled.
         /// </summary>
         /// <param name="task">A task that has been canceled.</param>
-        public TaskCanceledException(Task task) : base("A task was canceled.")
+        public TaskCanceledException(Task task) : base("A task was canceled.", task == null ? default : task.GetCancellationToken())
+        {
+            _task = task;
+        }
+
+        internal TaskCanceledException(Task task, CancellationToken cancellationToken) : base("A task was canceled.", cancellationToken)
         {
             _task = task;
         }

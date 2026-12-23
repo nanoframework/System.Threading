@@ -57,6 +57,28 @@ namespace System.Threading.Tasks
             }
         }
 
+        internal void Remove(object continuation)
+        {
+            lock (this)
+            {
+                if (_sealed)
+                {
+                    return;
+                }
+
+                for (int i = 0; i < _count; i++)
+                {
+                    if (ReferenceEquals(_items[i], continuation))
+                    {
+                        Array.Copy(_items, i + 1, _items, i, _count - i - 1);
+                        _items[--_count] = null;
+
+                        return;
+                    }
+                }
+            }
+        }
+
         internal object[] Seal(out int count)
         {
             lock (this)
@@ -202,6 +224,7 @@ namespace System.Threading.Tasks
         private int _count;
 
         internal bool Canceled;
+        internal OperationCanceledException CanceledException;
 
         internal void Add(Task task)
         {
@@ -224,6 +247,11 @@ namespace System.Threading.Tasks
             else if (task.IsCanceled)
             {
                 Canceled = true;
+
+                if (CanceledException == null)
+                {
+                    CanceledException = task.GetCancellationException();
+                }
             }
         }
 
@@ -279,7 +307,7 @@ namespace System.Threading.Tasks
             }
             else if (collector.Canceled)
             {
-                TrySetCanceledCore(null);
+                TrySetCanceledCore(collector.CanceledException);
             }
             else
             {
@@ -326,7 +354,7 @@ namespace System.Threading.Tasks
             }
             else if (collector.Canceled)
             {
-                TrySetCanceledCore(null);
+                TrySetCanceledCore(collector.CanceledException);
             }
             else
             {
@@ -344,33 +372,73 @@ namespace System.Threading.Tasks
 
     internal sealed class WhenAnyPromise : Task<Task>, ITaskCompletionAction
     {
+        private readonly Task[] _tasks;
+
         internal WhenAnyPromise(Task[] tasks)
         {
-            for (int i = 0; i < tasks.Length; i++)
+            _tasks = tasks;
+
+            for (int i = 0; i < tasks.Length && !IsCompleted; i++)
             {
                 tasks[i].AddContinuation(this);
+            }
+
+            if (IsCompleted)
+            {
+                Detach();
             }
         }
 
         public void Invoke(Task completed)
         {
-            TrySetResult(completed);
+            if (TrySetResult(completed))
+            {
+                Detach();
+            }
+        }
+
+        private void Detach()
+        {
+            for (int i = 0; i < _tasks.Length; i++)
+            {
+                _tasks[i].RemoveContinuation(this);
+            }
         }
     }
 
     internal sealed class WhenAnyPromise<TResult> : Task<Task<TResult>>, ITaskCompletionAction
     {
+        private readonly Task[] _tasks;
+
         internal WhenAnyPromise(Task[] tasks)
         {
-            for (int i = 0; i < tasks.Length; i++)
+            _tasks = tasks;
+
+            for (int i = 0; i < tasks.Length && !IsCompleted; i++)
             {
                 tasks[i].AddContinuation(this);
+            }
+
+            if (IsCompleted)
+            {
+                Detach();
             }
         }
 
         public void Invoke(Task completed)
         {
-            TrySetResult((Task<TResult>)completed);
+            if (TrySetResult((Task<TResult>)completed))
+            {
+                Detach();
+            }
+        }
+
+        private void Detach()
+        {
+            for (int i = 0; i < _tasks.Length; i++)
+            {
+                _tasks[i].RemoveContinuation(this);
+            }
         }
     }
 
@@ -382,9 +450,12 @@ namespace System.Threading.Tasks
         private Timer _timer;
         private CancellationTokenRegistration _registration;
         private bool _registered;
+        private readonly CancellationToken _token;
 
         internal DelayPromise(int millisecondsDelay, CancellationToken cancellationToken)
         {
+            _token = cancellationToken;
+
             if (cancellationToken.CanBeCanceled)
             {
                 _registration = cancellationToken.Register(OnCanceled);
@@ -419,7 +490,7 @@ namespace System.Threading.Tasks
 
         private void OnCanceled()
         {
-            if (TrySetCanceledCore(null))
+            if (TrySetCanceledCore(new TaskCanceledException(this, _token)))
             {
                 Cleanup();
             }

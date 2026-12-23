@@ -11,6 +11,7 @@ namespace System.Threading
     /// </summary>
     public static class ThreadPool
     {
+        private static readonly object s_limitsLock = new object();
         private static int s_minThreads;
 
         /// <summary>
@@ -32,6 +33,9 @@ namespace System.Threading
         /// Queues a method for execution. The method executes when a thread pool thread becomes available.
         /// </summary>
         /// <param name="callBack">A <see cref="WaitCallback"/> that represents the method to be executed.</param>
+        /// <remarks>
+        /// The method never returns <see langword="false"/>. When no thread can be started to run the item, the call throws <see cref="OutOfMemoryException"/> and the item is not queued.
+        /// </remarks>
         /// <returns><see langword="true"/> if the method is successfully queued.</returns>
         public static bool QueueUserWorkItem(WaitCallback callBack)
         {
@@ -43,6 +47,9 @@ namespace System.Threading
         /// </summary>
         /// <param name="callBack">A <see cref="WaitCallback"/> that represents the method to be executed.</param>
         /// <param name="state">An object containing data to be used by the method.</param>
+        /// <remarks>
+        /// The method never returns <see langword="false"/>. When no thread can be started to run the item, the call throws <see cref="OutOfMemoryException"/> and the item is not queued.
+        /// </remarks>
         /// <returns><see langword="true"/> if the method is successfully queued.</returns>
         public static bool QueueUserWorkItem(WaitCallback callBack, object state)
         {
@@ -94,7 +101,9 @@ namespace System.Threading
         /// <param name="completionPortThreads">Always 0, there are no completion port threads.</param>
         public static void GetAvailableThreads(out int workerThreads, out int completionPortThreads)
         {
-            workerThreads = ThreadPoolDispatcher.MaxThreads - ThreadPoolDispatcher.BusyThreadCount;
+            int available = ThreadPoolDispatcher.MaxThreads - ThreadPoolDispatcher.BusyThreadCount;
+
+            workerThreads = available > 0 ? available : 0;
             completionPortThreads = 0;
         }
 
@@ -117,12 +126,15 @@ namespace System.Threading
         /// <returns><see langword="true"/> if the change is successful; otherwise, <see langword="false"/>.</returns>
         public static bool SetMaxThreads(int workerThreads, int completionPortThreads)
         {
-            if (workerThreads < 1 || workerThreads < s_minThreads || completionPortThreads != 0)
+            lock (s_limitsLock)
             {
-                return false;
-            }
+                if (workerThreads < 1 || workerThreads < s_minThreads || completionPortThreads != 0)
+                {
+                    return false;
+                }
 
-            return ThreadPoolDispatcher.TrySetMaxThreads(workerThreads);
+                return ThreadPoolDispatcher.TrySetMaxThreads(workerThreads);
+            }
         }
 
         /// <summary>
@@ -132,26 +144,36 @@ namespace System.Threading
         /// <param name="completionPortThreads">Always 0, there are no completion port threads.</param>
         public static void GetMinThreads(out int workerThreads, out int completionPortThreads)
         {
-            workerThreads = s_minThreads;
+            lock (s_limitsLock)
+            {
+                workerThreads = s_minThreads;
+            }
+
             completionPortThreads = 0;
         }
 
         /// <summary>
         /// Sets the minimum number of threads the thread pool creates on demand.
         /// </summary>
+        /// <remarks>
+        /// The pool starts a thread for each work item up to the maximum, with no throttling delay, so the value is only recorded and kept consistent with the maximum.
+        /// </remarks>
         /// <param name="workerThreads">The minimum number of worker threads.</param>
         /// <param name="completionPortThreads">Must be 0, there are no completion port threads.</param>
         /// <returns><see langword="true"/> if the change is successful; otherwise, <see langword="false"/>.</returns>
         public static bool SetMinThreads(int workerThreads, int completionPortThreads)
         {
-            if (workerThreads < 0 || workerThreads > ThreadPoolDispatcher.MaxThreads || completionPortThreads != 0)
+            lock (s_limitsLock)
             {
-                return false;
+                if (workerThreads < 0 || workerThreads > ThreadPoolDispatcher.MaxThreads || completionPortThreads != 0)
+                {
+                    return false;
+                }
+
+                s_minThreads = workerThreads;
+
+                return true;
             }
-
-            s_minThreads = workerThreads;
-
-            return true;
         }
 
         internal static void Enqueue(WaitCallback callback, object state)
