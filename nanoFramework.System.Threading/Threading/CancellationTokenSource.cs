@@ -27,6 +27,7 @@ namespace System.Threading
         // Lazily initialized if required.
         private ManualResetEvent _kernelEvent;
         private ArrayList _registeredCallbacksLists;
+        private readonly object _callbacksLock = new object();
         private CancellationTokenRegistration[] _linkingRegistrations;
         private Action _executingCallback;
 
@@ -495,30 +496,19 @@ namespace System.Threading
 
         internal CancellationTokenRegistration InternalRegister(Action callback)
         {
-            if (!IsCancellationRequested)
+            lock (_callbacksLock)
             {
-                if (_disposed)
-                {
-                    return new CancellationTokenRegistration();
-                }
-
-                _registeredCallbacksLists = _registeredCallbacksLists ?? new ArrayList();
-                _registeredCallbacksLists.Add(callback);
-                CancellationTokenRegistration registration = new CancellationTokenRegistration(callback, this);
-
                 if (!IsCancellationRequested)
                 {
-                    return registration;
-                }
+                    if (_disposed)
+                    {
+                        return new CancellationTokenRegistration();
+                    }
 
-                bool deregisterOccurred = registration.TryDeregister();
+                    _registeredCallbacksLists = _registeredCallbacksLists ?? new ArrayList();
+                    _registeredCallbacksLists.Add(callback);
 
-                if (!deregisterOccurred)
-                {
-                    // The thread that is running Cancel() snagged our callback for execution.
-                    // So we don't need to run it, but we do return the registration so that
-                    // CancellationTokenRegistration.Dispose() will wait for callback completion.
-                    return registration;
+                    return new CancellationTokenRegistration(callback, this);
                 }
             }
 
@@ -529,7 +519,7 @@ namespace System.Threading
 
         internal void Unregister(Action callback)
         {
-            if (!IsCancellationRequested)
+            lock (_callbacksLock)
             {
                 _registeredCallbacksLists?.Remove(callback);
             }
@@ -543,21 +533,25 @@ namespace System.Threading
 
             // If there are no callbacks to run, we can safely exit. Any races to lazy initialize the list
             // will see IsCancellationRequested and will then run the callback themselves.
-            if (_registeredCallbacksLists == null)
-            {
-                Interlocked.Exchange(ref _state, NotifyingCompleted);
-                return;
-            }
+            ArrayList toExecute = new ArrayList();
 
-            try
+            lock (_callbacksLock)
             {
-                ArrayList toExecute = new ArrayList();
+                if (_registeredCallbacksLists == null)
+                {
+                    Interlocked.Exchange(ref _state, NotifyingCompleted);
+                    return;
+                }
+
                 // Copy the current callbacks into a local list.
                 foreach (var callback in _registeredCallbacksLists)
                 {
                     toExecute.Add(callback);
                 }
+            }
 
+            try
+            {
                 for (int index = toExecute.Count - 1; index >= 0; index--)
                 {
                     _executingCallback = (Action)toExecute[index];
@@ -580,6 +574,11 @@ namespace System.Threading
             }
             finally
             {
+                lock (_callbacksLock)
+                {
+                    _registeredCallbacksLists = null;
+                }
+
                 _state = NotifyingCompleted;
                 _executingCallback = null;
             }

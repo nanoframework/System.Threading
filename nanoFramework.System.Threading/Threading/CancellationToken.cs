@@ -234,7 +234,7 @@ namespace System.Threading
         {
             if (IsCancellationRequested)
             {
-                throw new OperationCanceledException();
+                throw new OperationCanceledException(this);
             }
         }
     }

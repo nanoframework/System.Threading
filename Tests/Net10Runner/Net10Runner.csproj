@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>13.0</LangVersion>
+    <DefineConstants>$(DefineConstants);DOTNET_RUNTIME</DefineConstants><DebugType>portable</DebugType><DebugSymbols>true</DebugSymbols>
+    <NoWarn>$(NoWarn);CS1591;CS0162;CS0219;CS0168;CS8981;SYSLIB0011;CS1998;CS4014</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\System.Threading.Tasks\AsyncMethodTests.cs" />
+    <Compile Include="..\System.Threading.Tasks\TaskTests.cs" />
+    <Compile Include="..\System.Threading.Tasks\Support.cs" />
+    <Compile Include="..\System.Threading.Tasks\Measurements.cs" />
+    <Compile Include="..\System.Threading.Tasks\ReviewFixTests.cs" />
+    <Compile Include="Shim.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>

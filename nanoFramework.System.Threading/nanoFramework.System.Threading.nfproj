@@ -57,10 +57,31 @@
   <Import Project="$(NanoFrameworkProjectSystemPath)NFProjectSystem.props" Condition="Exists('$(NanoFrameworkProjectSystemPath)NFProjectSystem.props')" />
   <ItemGroup>
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="System\AggregateException.cs" />
+    <Compile Include="System\Runtime\CompilerServices\AsyncTaskMethodBuilder.cs" />
+    <Compile Include="System\Runtime\CompilerServices\AsyncVoidMethodBuilder.cs" />
+    <Compile Include="System\Runtime\CompilerServices\IAsyncStateMachine.cs" />
+    <Compile Include="System\Runtime\CompilerServices\ICriticalNotifyCompletion.cs" />
+    <Compile Include="System\Runtime\CompilerServices\INotifyCompletion.cs" />
     <Compile Include="Threading\CancellationToken.cs" />
     <Compile Include="Threading\CancellationTokenRegistration.cs" />
     <Compile Include="Threading\CancellationTokenSource.cs" />
     <Compile Include="Threading\OperationCanceledException.cs" />
+    <Compile Include="Threading\SendOrPostCallback.cs" />
+    <Compile Include="Threading\SynchronizationContext.cs" />
+    <Compile Include="Threading\Tasks\AsyncHelpers.cs" />
+    <Compile Include="Threading\Tasks\ConfiguredTaskAwaitable.cs" />
+    <Compile Include="Threading\Tasks\Task.cs" />
+    <Compile Include="Threading\Tasks\TaskAwaiter.cs" />
+    <Compile Include="Threading\Tasks\TaskCanceledException.cs" />
+    <Compile Include="Threading\Tasks\TaskCompletionSource.cs" />
+    <Compile Include="Threading\Tasks\TaskInternals.cs" />
+    <Compile Include="Threading\Tasks\TaskStatus.cs" />
+    <Compile Include="Threading\Tasks\TaskT.cs" />
+    <Compile Include="Threading\Tasks\VoidTaskResult.cs" />
+    <Compile Include="Threading\ThreadPool.cs" />
+    <Compile Include="Threading\ThreadPoolDispatcher.cs" />
+    <Compile Include="Threading\WaitCallback.cs" />
     <None Include="key.snk" />
   </ItemGroup>
   <ItemGroup>
@@ -71,7 +92,7 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=c07d481e9758c731">
-      <HintPath>..\packages\nanoFramework.CoreLibrary.2.0.0-preview.137\lib\netnano1.0\mscorlib.dll</HintPath>
+      <HintPath>..\packages\nanoFramework.CoreLibrary.2.0.0-preview.149\lib\netnano1.0\mscorlib.dll</HintPath>
     </Reference>
   </ItemGroup>
   <Import Project="$(NanoFrameworkProjectSystemPath)NFProjectSystem.CSharp.targets" Condition="Exists('$(NanoFrameworkProjectSystemPath)NFProjectSystem.CSharp.targets')" />

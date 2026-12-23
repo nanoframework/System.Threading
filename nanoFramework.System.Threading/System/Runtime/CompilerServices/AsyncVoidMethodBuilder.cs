@@ -4,24 +4,56 @@
 // See LICENSE file in the project root for full license information.
 //
 
-using System.Diagnostics;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace System.Runtime.CompilerServices
 {
     /// <summary>
     /// Represents a builder for asynchronous methods that do not return a value.
+    /// This type is intended for compiler use only.
     /// </summary>
     public struct AsyncVoidMethodBuilder
     {
+        private SynchronizationContext _synchronizationContext;
+        private AsyncTaskMethodBuilder _builder;
+
         /// <summary>
-        /// Creates an instance of the AsyncVoidMethodBuilder class.
+        /// Creates an instance of the <see cref="AsyncVoidMethodBuilder"/> class.
         /// </summary>
         /// <returns>A new instance of the builder.</returns>
         public static AsyncVoidMethodBuilder Create()
         {
-            Debug.WriteLine($"AsyncVoidMethodBuilder:Create");
-            return new AsyncVoidMethodBuilder();
+            SynchronizationContext context = SynchronizationContext.Current;
+
+            if (context != null)
+            {
+                context.OperationStarted();
+            }
+
+            AsyncVoidMethodBuilder builder = default;
+            builder._synchronizationContext = context;
+
+            return builder;
+        }
+
+        /// <summary>
+        /// Begins running the builder with the associated state machine.
+        /// </summary>
+        /// <typeparam name="TStateMachine">The type of the state machine.</typeparam>
+        /// <param name="stateMachine">The state machine instance, passed by reference.</param>
+        public void Start<TStateMachine>(ref TStateMachine stateMachine) where TStateMachine : IAsyncStateMachine
+        {
+            stateMachine.MoveNext();
+        }
+
+        /// <summary>
+        /// Associates the builder with the specified state machine.
+        /// </summary>
+        /// <param name="stateMachine">The state machine instance to associate with the builder.</param>
+        public void SetStateMachine(IAsyncStateMachine stateMachine)
+        {
+            _builder.SetStateMachine(stateMachine);
         }
 
         /// <summary>
@@ -35,17 +67,11 @@ namespace System.Runtime.CompilerServices
             where TAwaiter : INotifyCompletion
             where TStateMachine : IAsyncStateMachine
         {
-            Debug.WriteLine($"AsyncVoidMethodBuilder:AwaitOnCompleted");
-            var _stateMachine = stateMachine;
-            awaiter.OnCompleted(() =>
-            {
-                Debug.WriteLine($"AsyncVoidMethodBuilder:OnCompleted");
-                _stateMachine.MoveNext();
-            });
+            _builder.AwaitOnCompleted(ref awaiter, ref stateMachine);
         }
 
         /// <summary>
-        /// Schedules the state machine to proceed to the next action when the specified awaiter completes. This method can be called from partially trusted code.
+        /// Schedules the state machine to proceed to the next action when the specified awaiter completes.
         /// </summary>
         /// <typeparam name="TAwaiter">The type of the awaiter.</typeparam>
         /// <typeparam name="TStateMachine">The type of the state machine.</typeparam>
@@ -55,53 +81,55 @@ namespace System.Runtime.CompilerServices
             where TAwaiter : ICriticalNotifyCompletion
             where TStateMachine : IAsyncStateMachine
         {
-            Debug.WriteLine($"AsyncVoidMethodBuilder:AwaitUnsafeOnCompleted");
-            var _stateMachine = stateMachine;
-            awaiter.OnCompleted(() =>
-            {
-                Debug.WriteLine($"AsyncVoidMethodBuilder:OnCompleted");
-                _stateMachine.MoveNext();
-            });
+            _builder.AwaitUnsafeOnCompleted(ref awaiter, ref stateMachine);
         }
 
         /// <summary>
-        /// Binds an exception to the method builder.
+        /// Completes the method builder successfully.
         /// </summary>
-        /// <param name="exception">The exception to bind.</param>
-        public void SetException(Exception exception)
-        {
-            Debug.WriteLine($"AsyncVoidMethodBuilder:SetException");
-        }
-
-        /// <summary>
-        /// Marks the method builder as successfully completed.
-        /// </summary>
-        /// <remarks>
-        /// This type and its members are intended for use by the compiler.
-        /// </remarks>
         public void SetResult()
         {
-            Debug.WriteLine($"AsyncVoidMethodBuilder:SetResult");
+            _builder.SetResult();
+
+            NotifyCompletion();
         }
 
         /// <summary>
-        /// Associates the builder with the specified state machine.
+        /// Faults the method builder with an exception.
         /// </summary>
-        /// <param name="stateMachine">The state machine instance to associate with the builder.</param>
-        public void SetStateMachine(IAsyncStateMachine stateMachine)
+        /// <param name="exception">The exception that is the cause of this fault.</param>
+        public void SetException(Exception exception)
         {
-            Debug.WriteLine($"AsyncVoidMethodBuilder:SetStateMachine");
+            if (exception == null)
+            {
+                throw new ArgumentNullException();
+            }
+
+            _builder.SetException(exception);
+
+            try
+            {
+                AsyncHelpers.ThrowAsync(exception, _synchronizationContext);
+            }
+            finally
+            {
+                NotifyCompletion();
+            }
         }
 
-        /// <summary>
-        /// Begins running the builder with the associated state machine.
-        /// </summary>
-        /// <typeparam name="TStateMachine">The type of the state machine.</typeparam>
-        /// <param name="stateMachine">The state machine instance, passed by reference.</param>
-        public void Start<TStateMachine>(ref TStateMachine stateMachine) where TStateMachine : IAsyncStateMachine
+        private void NotifyCompletion()
         {
-            Debug.WriteLine($"AsyncVoidMethodBuilder:Start");
-            stateMachine.MoveNext();
+            if (_synchronizationContext != null)
+            {
+                try
+                {
+                    _synchronizationContext.OperationCompleted();
+                }
+                catch (Exception e)
+                {
+                    AsyncHelpers.ThrowAsync(e, null);
+                }
+            }
         }
     }
 }
